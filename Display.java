@@ -143,6 +143,19 @@ public class Display extends Canvas implements Runnable
     private GameState state = GameState.MENU;
     private boolean escape_was_down = false;
     private boolean enter_was_down = false;
+    private boolean space_was_down = false;
+    private boolean m_was_down = false;
+    private boolean show_map = true;
+    private int last_health = 100;
+    private GameState last_state = GameState.MENU;
+    private int music_playing = 0;
+    private int pause_choice = 0;
+    private boolean up_was_down = false;
+    private boolean down_was_down = false;
+    private double walk_phase = 0;
+    private double bob_strength = 0;
+    private int last_step = 0;
+    private BufferedImage frame;
     private int current_level = 1;
     private int[][] current_map;
     
@@ -265,6 +278,8 @@ public class Display extends Canvas implements Runnable
         input = new Input();
         addKeyListener(input);
         random = new Random();
+        
+        Sound.play("start.wav", menu.volume);
     }
     
     private void start()
@@ -313,8 +328,10 @@ public class Display extends Canvas implements Runnable
         
         boolean escape_is_down = input.keyboard[KeyEvent.VK_ESCAPE];
         if (escape_is_down && escape_was_down == false) {
-            if (state == GameState.PLAYING)
+            if (state == GameState.PLAYING) {
                 state = GameState.PAUSED;
+                pause_choice = 0;
+            }
             else if (state == GameState.PAUSED)
                 state = GameState.PLAYING;
             else if (state == GameState.WON || state == GameState.LOST) {
@@ -333,15 +350,28 @@ public class Display extends Canvas implements Runnable
         }
         
         if (state == GameState.PLAYING) {
+            double old_x = player.x;
+            double old_y = player.y;
             player.update(time_delta, input, current_map);
             
+            updateWalking(old_x, old_y);
+            hud.explore(current_map, player);
+            checkShoot();
+            checkMapKey();
             checkItems();
             checkDoor();
             checkExit();
             
+            if (player.health < last_health)
+                Sound.play("hurt.wav", menu.volume);
+            last_health = player.health;
+            
             if (player.health <= 0)
                 state = GameState.LOST;
         }
+        
+        if (state == GameState.PAUSED)
+            updatePauseMenu();
         
         boolean enter_is_down = input.keyboard[KeyEvent.VK_ENTER];
         if (enter_is_down && enter_was_down == false) {
@@ -353,6 +383,123 @@ public class Display extends Canvas implements Runnable
             }
         }
         enter_was_down = enter_is_down;
+        
+        updateMusic();
+    }
+    
+    // Resume or go back to the main menu.
+    private void updatePauseMenu()
+    {
+        boolean up_is_down = input.keyboard[KeyEvent.VK_UP] || input.keyboard[KeyEvent.VK_W];
+        boolean down_is_down = input.keyboard[KeyEvent.VK_DOWN] || input.keyboard[KeyEvent.VK_S];
+        boolean enter_is_down = input.keyboard[KeyEvent.VK_ENTER];
+        
+        if ((up_is_down && up_was_down == false) || (down_is_down && down_was_down == false)) {
+            pause_choice = 1 - pause_choice;
+            Sound.play("menu_move.wav", menu.volume);
+        }
+        up_was_down = up_is_down;
+        down_was_down = down_is_down;
+        
+        if (enter_is_down && enter_was_down == false) {
+            Sound.play("menu_select.wav", menu.volume);
+            if (pause_choice == 0) {
+                state = GameState.PLAYING;
+            } else {
+                menu.showMain(input);
+                state = GameState.MENU;
+            }
+        }
+    }
+    
+    // Footsteps and head bob both follow how far the player has walked.
+    private void updateWalking(double old_x, double old_y)
+    {
+        double dx = player.x - old_x;
+        double dy = player.y - old_y;
+        double moved = Math.sqrt(dx * dx + dy * dy);
+        
+        if (moved > 0) {
+            walk_phase += moved * 4;
+            bob_strength = Math.min(1, bob_strength + 0.1);
+        } else {
+            bob_strength = bob_strength * 0.9;
+        }
+        
+        int step = (int)(walk_phase / Math.PI);
+        if (step != last_step) {
+            last_step = step;
+            Sound.play("footstep_" + current_level + ".wav", menu.volume - 2);
+        }
+    }
+    
+    // Moves the whole picture up and down a little while walking. Drawn slightly bigger so no gaps show.
+    private BufferedImage bobFrame(BufferedImage world)
+    {
+        int width = world.getWidth();
+        int height = world.getHeight();
+        if (frame == null || frame.getWidth() != width || frame.getHeight() != height)
+            frame = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        
+        int margin = 8;
+        int offset = (int)(Math.sin(walk_phase) * bob_strength * 6);
+        
+        Graphics g = frame.getGraphics();
+        g.drawImage(world, -margin, offset - margin, width + margin * 2, height + margin * 2, null);
+        g.dispose();
+        return frame;
+    }
+    
+    // Level music plays while playing or paused. The win and lose sounds play once.
+    private void updateMusic()
+    {
+        int wanted = 0;
+        if (state == GameState.PLAYING || state == GameState.PAUSED)
+            wanted = current_level;
+        
+        if (wanted != music_playing) {
+            Sound.stopMusic();
+            if (wanted > 0)
+                Sound.music("music_" + wanted + ".wav", menu.volume);
+            music_playing = wanted;
+        }
+        
+        if (state == GameState.WON && last_state != GameState.WON)
+            Sound.play("win.wav", menu.volume);
+        if (state == GameState.LOST && last_state != GameState.LOST)
+            Sound.play("lose.wav", menu.volume);
+        last_state = state;
+    }
+    
+    private void checkShoot()
+    {
+        boolean space_is_down = input.keyboard[KeyEvent.VK_SPACE];
+        boolean pressed = space_is_down && space_was_down == false;
+        space_was_down = space_is_down;
+        if (pressed == false)
+            return;
+        
+        if (player.has_gun == false) {
+            showMessage("FIND THE GUN FIRST");
+            return;
+        }
+        if (player.ammo <= 0) {
+            showMessage("OUT OF AMMO");
+            Sound.play("empty.wav", menu.volume);
+            return;
+        }
+        
+        player.ammo -= 1;
+        hud.shoot();
+        Sound.play("gunshot.wav", menu.volume);
+    }
+    
+    private void checkMapKey()
+    {
+        boolean m_is_down = input.keyboard[KeyEvent.VK_M];
+        if (m_is_down && m_was_down == false)
+            show_map = !show_map;
+        m_was_down = m_is_down;
     }
     
     private void startLevel(int number)
@@ -429,6 +576,11 @@ public class Display extends Canvas implements Runnable
     {
         loadLevel(current_level);
         player = new Player(2.5, 2.5, 0.0);
+        last_health = player.health;
+        walk_phase = 0;
+        bob_strength = 0;
+        last_step = 0;
+        hud.forgetMap();
         state = GameState.PLAYING;
     }
     
@@ -509,7 +661,7 @@ public class Display extends Canvas implements Runnable
             }
             if (item.type == Item.GUN) {
                 player.has_gun = true;
-                showMessage("GOT THE GUN");
+                showMessage("GOT THE GUN. SPACE TO SHOOT");
             }
         }
     }
@@ -575,13 +727,18 @@ public class Display extends Canvas implements Runnable
         renderer.draw();
         
         BufferedImage device = renderer.getRender();
+        if (state != GameState.MENU)
+            device = bobFrame(device);
         
         if (state == GameState.MENU) {
             menu.draw(device, time_current);
         } else {
+            hud.drawEffects(device, player);
             hud.draw(device, player);
+            if (show_map)
+                hud.drawMinimap(device, current_map, player, exit_x, exit_y);
             if (state == GameState.PAUSED)
-                hud.drawPause(device);
+                hud.drawPause(device, pause_choice);
             if (state == GameState.WON)
                 hud.drawEnd(device, "YOU GOT OUT!", "ENTER: level menu   ESC: main menu");
             if (state == GameState.LOST)
@@ -613,4 +770,4 @@ public class Display extends Canvas implements Runnable
         
         game.start();
     }
-}
+}

@@ -69,6 +69,13 @@ public class Menu
     {
         int result = NONE;
         
+        int old_selected = selected;
+        int old_settings_selected = settings_selected;
+        int old_level_selected = level_selected;
+        int old_volume = volume;
+        boolean enter_pressed = pressed(input, KeyEvent.VK_ENTER);
+        boolean escape_pressed = pressed(input, KeyEvent.VK_ESCAPE);
+        
         if (screen == MAIN)
             result = updateMain(input);
         else if (screen == SETTINGS)
@@ -79,6 +86,14 @@ public class Menu
             result = updateLevels(input);
         
         System.arraycopy(input.keyboard, 0, was_down, 0, was_down.length);
+        
+        boolean moved = selected != old_selected || settings_selected != old_settings_selected
+            || level_selected != old_level_selected || volume != old_volume;
+        if (enter_pressed)
+            Sound.play("menu_select.wav", volume);
+        else if (moved || escape_pressed)
+            Sound.play("menu_move.wav", volume);
+        
         return result;
     }
     
