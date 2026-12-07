@@ -110,6 +110,13 @@ public class Renderer
     // Given 8 directional sprites, pick the best one and draw it.
     public void putThing(double world_x, double world_y, double world_angle, Texture[] textures)
     {
+        putThing(world_x, world_y, world_angle, textures, 0);
+    }
+    
+    // Same, blended toward a tint color. tint is ARGB; its alpha is the blend strength (0 = no tint).
+    // Used for enemy wind-up and pain flashes and per-archetype colors.
+    public void putThing(double world_x, double world_y, double world_angle, Texture[] textures, int tint)
+    {
         double net_angle = normalize_angle(world_angle - Math.atan2(world_y - camera_y, world_x - camera_x));
         
         Texture texture = null;
@@ -134,10 +141,15 @@ public class Renderer
         else
             texture = textures[0];
         
-        putSprite(world_x, world_y, texture);
+        putSprite(world_x, world_y, texture, tint);
     }
     
     public void putSprite(double world_x, double world_y, Texture texture)
+    {
+        putSprite(world_x, world_y, texture, 0);
+    }
+    
+    public void putSprite(double world_x, double world_y, Texture texture, int tint)
     {
         // Convert world coords to view coords.
         world_x -= camera_x;
@@ -149,7 +161,7 @@ public class Renderer
         if (view_x < 0.01) // Use an epsilon
             return;
         
-        sprites.add(new Sprite(view_x, view_y, texture));
+        sprites.add(new Sprite(view_x, view_y, texture, tint));
     }
     
     public void draw()
@@ -165,13 +177,19 @@ public class Renderer
         sprites.sort((a, b) -> Double.compare(b.view_x, a.view_x));
         for (Sprite s : sprites)
         {
-            drawSprite(s.view_x, s.view_y, s.texture);
+            drawSprite(s.view_x, s.view_y, s.texture, s.tint);
         }
     }
     
     // Draw a sprite. Always faces the camera.
-    private void drawSprite(double view_x, double view_y, Texture texture)
+    private void drawSprite(double view_x, double view_y, Texture texture, int tint)
     {
+        // Tint blend factors, worked out once per sprite: color = color + (tint - color) * alpha.
+        int tint_alpha = tint >>> 24;
+        int tint_r = (tint >> 16) & 0xFF;
+        int tint_g = (tint >> 8) & 0xFF;
+        int tint_b = tint & 0xFF;
+        
         // Sprite faces camera.
         double screen_x_left  = -(view_y + 0.5) / view_x;
         double screen_x_right = -(view_y - 0.5) / view_x;
@@ -216,6 +234,16 @@ public class Renderer
                     continue;
                 }
                 
+                if (tint_alpha != 0) {
+                    int r = (color >> 16) & 0xFF;
+                    int g = (color >> 8) & 0xFF;
+                    int b = color & 0xFF;
+                    r += ((tint_r - r) * tint_alpha) >> 8;
+                    g += ((tint_g - g) * tint_alpha) >> 8;
+                    b += ((tint_b - b) * tint_alpha) >> 8;
+                    color = 0xFF000000 | (r << 16) | (g << 8) | b;
+                }
+                
                 int i = device_y * DEVICE_WIDTH + device_x;
                 device_pixels[i] = color;
             }
@@ -228,12 +256,14 @@ public class Renderer
         double view_x;
         double view_y;
         Texture texture;
+        int tint;
         
-        public Sprite(double view_x, double view_y, Texture texture)
+        public Sprite(double view_x, double view_y, Texture texture, int tint)
         {
             this.view_x = view_x;
             this.view_y = view_y;
             this.texture = texture;
+            this.tint = tint;
         }
     }
     

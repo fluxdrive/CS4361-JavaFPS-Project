@@ -1,0 +1,235 @@
+# Playtest tuning. Uncomment a line and change the number; press F5 in the game to reload.
+# Deleting or commenting a line puts that number back to its default.
+# Enemy health, the token count and squad links take effect at the next level start.
+# Regenerate this list with: java TuningFile --template > ai_tuning.txt
+
+# --- AITuning ---
+# TURN_RATE = 0.004    # rad per ms, so the 8 sprite directions rotate smoothly
+# SCAN_TURN_RATE = 0.0015    # rad per ms while looking around a last known position
+# ARRIVE_DISTANCE = 0.1    # advance to the next path node within this distance
+# SEPARATION_RADIUS = 0.5    # enemies closer than this push apart
+# SEPARATION_STRENGTH = 0.002    # tiles per ms at full overlap (above walking speed, so crowds spread)
+# MAX_DT_MS = 50    # clamp so a hitch can't teleport enemies through walls
+# REPATH_INTERVAL_MS = 250    # minimum time between A* searches per enemy
+# REPATH_JITTER_MS = 100    # random extra delay so enemies don't search on the same frame
+# DIAGONAL_COST = 1.4142135623730951
+# FOV_HALF_DEGREES = 75    # unalerted enemies; sneaking happens outside this
+# FOV_HALF_DEGREES_ALERTED = 180    # alerted enemies look all around
+# MEMORY_PURSUE_MS = 4000    # under this: chase the last known position
+# MEMORY_FORGET_MS = 12000    # under this: look around there; over it: idle (still alerted)
+# ALERTED_REACTION_FACTOR = 0.6    # reaction delay multiplier on later sightings
+# ARRIVED_DISTANCE = 0.5    # "at the last known position"
+# REPLAN_INTERVAL_MS = 250    # at most this often per enemy
+# REPLANS_PER_FRAME = 3    # spreads alert spikes over frames
+# GOAL_HYSTERESIS = 0.1    # bonus for the current goal, stops flip-flopping
+# PLANNER_MAX_DEPTH = 4    # actions per plan
+# PLANNER_MAX_EXPANSIONS = 200    # search nodes per plan
+# LOW_HEALTH_FRACTION = 0.35    # LOW_HEALTH below this share of max health
+# MORALE_FLEE = 0.3    # LOW_MORALE below this
+# MORALE_RETURN = 0.6    # rejoins the fight above this
+# SOUND_PLAYER_GUN = 12
+# SOUND_ENEMY_GUN = 8
+# SOUND_DOOR = 6
+# INFLUENCE_INTERVAL_MS = 500
+# DANGER_RANGE = 12    # danger = 1 - distance / this, where the player can see
+# COVER_MIN_DISTANCE = 3    # cover and flank tiles are 3..8 tiles from the player
+# COVER_MAX_DISTANCE = 8
+# COVER_IDEAL_DISTANCE = 5
+# COVER_GOOD_SCORE = 0.2    # IN_COVER when the enemy's own tile scores this
+# DANGER_PATH_WEIGHT = 4    # extra path cost per unit of danger on a tile
+# ALERT_RADIUS = 10    # AlertAllies reaches enemies this close
+# ALERT_PAUSE_MS = 400
+# COVER_SEARCH_RADIUS = 6    # TakeCover looks this far from the enemy
+# FLEE_SEARCH_RADIUS = 10
+# FLEE_MAX_DANGER = 0.1    # "low-danger" for a flee tile
+# FLEE_MIN_STEP = 2    # a flee tile is at least this far from the enemy and this much farther from the player
+# VIEW_TILE_RADIUS = 10    # AcquireToken looks this far from the enemy for a tile in the player's view
+# VIEW_TILE_INTERVAL_MS = 500
+# COVER_REJECT_MS = 3000    # a cover tile the player could still see is skipped this long
+# FLEE_COST_FACTOR = 1.5
+# TILE_CANDIDATES = 5    # best-scoring tiles tried for a path
+# AMBUSH_MAX_MOVE = 3    # tiles an Ambusher will walk from its spot
+# ATTACK_TILE_MARGIN = 0.3    # attack tiles sit at least this far inside the range (both ends)
+# FLANK_MAX_DISTANCE = 8    # flank targets within this of the player
+# FLANK_GOOD_SCORE = 0.25    # IN_FLANK_POSITION when the enemy's own spot scores this
+# SQUAD_LINK_DISTANCE = 6    # spawns this many walking tiles apart join one squad
+# ROLES_INTERVAL_MS = 500
+# MORALE_LEADER_DEATH = 0.4    # every member, when the squad leader dies
+# SUPPRESS_DURATION_MS = 2000
+# SUPPRESS_SHOT_MS = 350    # time between suppressing shots (normal: ~1.5 s)
+# SUPPRESS_ACCURACY = 0.3    # hit chance multiplier while suppressing
+# PIN_MS = 1500    # PLAYER_PINNED lasts this long after a suppressing shot
+# KILL_REMEMBERED_FACTOR = 0.7    # KillPlayer when the player was seen < 4 s ago
+# LOW_HEALTH_BONUS = 1.5    # added to Survive and Heal below LOW_HEALTH_FRACTION
+# SURVIVE_UNSEEN_FACTOR = 0.5    # Survive when the player can't see it
+# PRESSURE_FACTOR = 0.9    # Pressure = this x KillPlayer
+# FLANKER_PRESSURE_FACTOR = 1.15    # flankers: flanking beats shooting, even with the 0.1 hysteresis
+# PIN_FACTOR = 1.25    # Pin = this x kill weight for the suppressor (beats KillPlayer + hysteresis)
+# INVESTIGATE_EARLY_FACTOR = 0.5    # Investigate in the first 4 s after losing sight
+# REVENGE_FACTOR = 1.2    # Revenge = this x kill weight
+# REVENGE_RANGE = 8    # tiles to the grudge target
+# IDLE_UTILITY = 0.05
+# TOKENS_RANGED = 2    # normal difficulty (1 easy, 3 hard)
+# TOKEN_LOST_SIGHT_MS = 1000    # a holder that can't see the player this long gives it back
+# GRACE_PERIOD_MS = 2000    # no enemy fires this soon after the level starts or restarts
+# WINDUP_MS = 400
+# WINDUP_MS_BOSS = 600
+# COOLDOWN_MIN_MS = 900    # randomized per shot so groups don't fire in sync
+# COOLDOWN_MAX_MS = 1400
+# ACCURACY_FALLOFF_DISTANCE = 12    # distance factor = clamp(1 - d / this, min, 1)
+# ACCURACY_MIN_DISTANCE_FACTOR = 0.15
+# MOVING_SPEED_THRESHOLD = 0.0015    # player tiles per ms that count as moving
+# MOVING_ACCURACY_FACTOR = 0.6    # reward for strafing
+# EXPOSURE_RAMP_MS = 2000    # continuous sight before full accuracy
+# STAGGER_MS = 300
+# PAIN_FLASH_MS = 120
+# DEATH_FADE_MS = 400    # a dead enemy stays drawn (dark red) this long
+# PLAYER_HURT_FLASH_MS = 150
+# PLAYER_HURT_ARROW_MS = 800
+# WEAPON_SWITCH_MS = 300
+# SHOTGUN_PICKUP_SHELLS = 8
+# AMMO_PICKUP_SHELLS = 4    # shells per ammo pickup
+# SHOTGUN_KEEP_AWAY = 5    # Grunts and Skirmishers stay beyond this vs a loaded shotgun
+# OUT_OF_SHELLS_KILL_BONUS = 0.2    # KillPlayer weight when the player ran dry
+# HEAL_AMOUNT = 30
+# HEALTH_SEARCH_PATH = 8    # HEALTH_AVAILABLE: an untaken pack this many path tiles away
+# MORALE_ALLY_DEATH = 0.3    # an ally within MORALE_ALLY_RANGE dies
+# MORALE_ALLY_RANGE = 8
+# MORALE_LOW_HEALTH = 0.2    # own health drops below 35% (once)
+# MORALE_RECOVERY_PER_MS = 0.00005    # while the player has no line of sight to it
+# SKIRMISHER_MORALE_LOSS = 1.5
+# BROKEN_FLEE_BONUS = 0.5    # Flee utility bonus while broken (morale fell below 0.3, not yet back over 0.6)
+# GRUDGE_MS = 6000
+# INFIGHT_LINE_DISTANCE = 0.3    # an enemy this close to a shot's line takes the hit
+# BOSS_REINFORCE_FRACTION = 0.5
+# BOSS_ENRAGE_FRACTION = 0.2
+# BOSS_COOLDOWN_MS = 700    # phases 1 and 2
+# BOSS_ENRAGE_COOLDOWN_MS = 500
+# BOSS_REINFORCE_SURVIVE_WEIGHT = 0.8    # TakeCover (Survive) weight in phase 2
+# BOSS_ENRAGE_SPEED = 1.3    # speed multiplier in phase 3
+# BOSS_ENRAGE_PULSE_MS = 500    # pulsing red tint period in phase 3
+# SUMMON_COUNT = 2    # Grunts called in, once
+# SUMMON_CAST_MS = 800    # the boss stands and roars this long first
+# SUMMON_UTILITY = 3    # beats every other goal once phase 2 starts
+# SUMMON_MIN_PLAYER_DISTANCE = 3    # never spawn on top of the player
+# TINT_SUMMON = 0xA0FFD040    # yellow while casting Summon
+# HIT_HALF_WIDTH = 0.35    # how far from a ray an enemy can be and still be hit
+# FIRE_FLASH_MS = 80    # first-person muzzle flash
+# PUFF_MS = 300    # how long a smoke or blood puff lasts
+# PUFF_MAX = 48    # puffs alive at once
+# PUFF_WALL_OFFSET = 0.08    # tiles a wall puff sits in front of the wall
+# PLAYTEST_LOG = true    # false: no playtest_logs/ files
+# AUDIO_MAX_STEPS = 16    # an occluded sound farther than this many walking tiles is silent
+# AUDIO_OCCLUSION_DB = 6    # extra loss when there is no line of sight
+# AUDIO_MIN_DB = -45    # quieter than this (after the menu volume) isn't played
+# ECHO_INTERVAL_MS = 500    # how often the room size is measured
+# ECHO_RAYS = 64
+# ECHO_MIN_ROOM = 4    # tiles; smaller rooms (corridors) get no echo
+# ECHO_DB = 9    # the echo copy is this much quieter
+# TILE_METERS = 2
+# SPEED_OF_SOUND = 343    # m/s
+# TINT_NONE = 0x00000000
+# TINT_SKIRMISHER = 0x703070FF    # blue (stronger alpha: blue barely shows on the brown imp)
+# TINT_AMBUSHER = 0x4040FF60    # slightly green
+# TINT_BOSS = 0x50A00000    # dark red
+# TINT_WINDUP = 0xFFFF2020    # alpha ramps up over the wind-up
+# TINT_PAIN = 0xC0FFFFFF    # white flash
+# TINT_DEAD = 0xC0400000    # dark red while the body fades
+
+# --- GRUNT ---
+# GRUNT.health = 50
+# GRUNT.speed = 0.0012    # tiles per ms (the player moves at 0.002)
+# GRUNT.sight_range = 10    # tiles
+# GRUNT.attack_range = 7    # tiles
+# GRUNT.reaction_ms = 450    # delay between first spotting the player and the first shot
+# GRUNT.accuracy = 0.6    # base hit chance, before movement and exposure modifiers
+# GRUNT.damage_min = 8
+# GRUNT.damage_max = 12
+# GRUNT.pain_chance = 0.5    # chance a hit staggers this enemy
+# GRUNT.kill_weight = 1
+# GRUNT.survive_weight = 0.5
+# GRUNT.heal_weight = 0.6
+# GRUNT.flee_weight = 0.6
+# GRUNT.investigate_weight = 0.8
+# GRUNT.move_cost = 0.8
+# GRUNT.alert_cost = 1
+# GRUNT.flee_cost = 1
+# GRUNT.cover_cost = 1
+
+# --- SKIRMISHER ---
+# SKIRMISHER.health = 35
+# SKIRMISHER.speed = 0.0016    # tiles per ms (the player moves at 0.002)
+# SKIRMISHER.sight_range = 12    # tiles
+# SKIRMISHER.attack_range = 6    # tiles
+# SKIRMISHER.reaction_ms = 350    # delay between first spotting the player and the first shot
+# SKIRMISHER.accuracy = 0.5    # base hit chance, before movement and exposure modifiers
+# SKIRMISHER.damage_min = 6
+# SKIRMISHER.damage_max = 10
+# SKIRMISHER.pain_chance = 0.7    # chance a hit staggers this enemy
+# SKIRMISHER.kill_weight = 0.7
+# SKIRMISHER.survive_weight = 1
+# SKIRMISHER.heal_weight = 0.9
+# SKIRMISHER.flee_weight = 1.2
+# SKIRMISHER.investigate_weight = 1
+# SKIRMISHER.move_cost = 1
+# SKIRMISHER.alert_cost = 0.5
+# SKIRMISHER.flee_cost = 0.6
+# SKIRMISHER.cover_cost = 1
+
+# --- AMBUSHER ---
+# AMBUSHER.health = 60
+# AMBUSHER.speed = 0.001    # tiles per ms (the player moves at 0.002)
+# AMBUSHER.sight_range = 10    # tiles
+# AMBUSHER.attack_range = 9    # tiles
+# AMBUSHER.reaction_ms = 300    # delay between first spotting the player and the first shot
+# AMBUSHER.accuracy = 0.75    # base hit chance, before movement and exposure modifiers
+# AMBUSHER.damage_min = 12
+# AMBUSHER.damage_max = 16
+# AMBUSHER.pain_chance = 0.4    # chance a hit staggers this enemy
+# AMBUSHER.kill_weight = 1
+# AMBUSHER.survive_weight = 0.4
+# AMBUSHER.heal_weight = 0.3
+# AMBUSHER.flee_weight = 0.3
+# AMBUSHER.investigate_weight = 0.2
+# AMBUSHER.move_cost = 3
+# AMBUSHER.alert_cost = 1
+# AMBUSHER.flee_cost = 1
+# AMBUSHER.cover_cost = 1
+
+# --- BOSS ---
+# BOSS.health = 400
+# BOSS.speed = 0.0009    # tiles per ms (the player moves at 0.002)
+# BOSS.sight_range = 14    # tiles
+# BOSS.attack_range = 10    # tiles
+# BOSS.reaction_ms = 500    # delay between first spotting the player and the first shot
+# BOSS.accuracy = 0.7    # base hit chance, before movement and exposure modifiers
+# BOSS.damage_min = 20
+# BOSS.damage_max = 20
+# BOSS.pain_chance = 0.15    # chance a hit staggers this enemy
+# BOSS.kill_weight = 1.5
+# BOSS.survive_weight = 0.3
+# BOSS.heal_weight = 0
+# BOSS.flee_weight = 0
+# BOSS.investigate_weight = 0.5
+# BOSS.move_cost = 1
+# BOSS.alert_cost = 1
+# BOSS.flee_cost = 1
+# BOSS.cover_cost = 2
+
+# --- PISTOL ---
+# PISTOL.damage = 15    # per pellet
+# PISTOL.pellets = 1
+# PISTOL.sound_radius = 12    # tiles, how far enemies can hear it
+# PISTOL.uses_ammo = false
+# PISTOL.cooldown_ms = 400
+# PISTOL.spread_rad = 0    # half-angle of the pellet spread
+# PISTOL.falloff_start = 99    # tiles; damage drops linearly to 40% at twice this
+
+# --- SHOTGUN ---
+# SHOTGUN.damage = 10    # per pellet
+# SHOTGUN.pellets = 7
+# SHOTGUN.sound_radius = 14    # tiles, how far enemies can hear it
+# SHOTGUN.uses_ammo = true
+# SHOTGUN.cooldown_ms = 1000
+# SHOTGUN.spread_rad = 0.13    # half-angle of the pellet spread
+# SHOTGUN.falloff_start = 3    # tiles; damage drops linearly to 40% at twice this

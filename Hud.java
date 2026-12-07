@@ -22,9 +22,6 @@ public class Hud
     };
 
     private boolean[][] seen;
-    private long shot_time = -10000;
-    private long hurt_time = -10000;
-    private int last_health = -1;
 
     private int s(int n)
     {
@@ -55,78 +52,142 @@ public class Hud
         drawHearts(g, player, s(6), bar_top + s(7));
 
         g.setColor(Color.WHITE);
-        g.drawString("AMMO " + player.ammo, s(180), bar_top + s(15));
+        String gun;
+        if (!player.armed())
+            gun = "NO GUN";
+        else if (player.weapon.uses_ammo)
+            gun = player.weapon.name + " " + player.ammo;
+        else
+            gun = player.weapon.name + " \u221E";
+        g.drawString(gun, s(160), bar_top + s(15));
         g.drawString("KEYS " + player.keys, s(255), bar_top + s(15));
 
         g.dispose();
     }
 
-    public void shoot()
-    {
-        shot_time = System.currentTimeMillis();
-    }
-
-    // Gun, crosshair and the red flash when health goes down.
+    // First-person gun, crosshair, damage flash and the arrow toward the last shooter.
+    // Call before draw() so the top bar stays on top.
     public void drawEffects(BufferedImage screen, Player player)
     {
         int width = screen.getWidth();
         int height = screen.getHeight();
         setScale(width);
-        long now = System.currentTimeMillis();
-
-        if (last_health >= 0 && player.health < last_health)
-            hurt_time = now;
-        last_health = player.health;
-
         Graphics2D g = screen.createGraphics();
-
-        if (player.has_gun) {
-            drawGun(g, width, height, now);
-            drawCrosshair(g, width, height);
-        }
-
-        long since_hurt = now - hurt_time;
-        if (since_hurt < 400) {
-            int alpha = (int)(90 * (400 - since_hurt) / 400);
-            g.setColor(new Color(255, 0, 0, alpha));
+        
+        if (player.armed())
+            drawGun(g, player, width, height);
+        
+        drawCrosshair(g, width, height); // the hit test uses the center column
+        
+        // Damage flash
+        if (player.hurt_timer > 0) {
+            int alpha = (int)(110 * player.hurt_timer / AITuning.PLAYER_HURT_FLASH_MS);
+            g.setColor(new Color(255, 0, 0, Math.max(0, Math.min(255, alpha))));
             g.fillRect(0, 0, width, height);
         }
-
+        
+        // Arrow around the crosshair pointing toward the shooter (up = in front, left = to the left)
+        if (player.hurt_arrow_timer > 0) {
+            int cx = width / 2;
+            int cy = height / 2;
+            double relative = Math.atan2(player.hurt_from_y - player.y, player.hurt_from_x - player.x) - player.angle;
+            double ux = -Math.sin(relative);
+            double uy = -Math.cos(relative);
+            double r = s(26);
+            double tip_x = cx + ux * (r + s(7));
+            double tip_y = cy + uy * (r + s(7));
+            double base_x = cx + ux * r;
+            double base_y = cy + uy * r;
+            double px = -uy * s(5);
+            double py = ux * s(5);
+            int alpha = (int)(230 * Math.min(1.0, player.hurt_arrow_timer / 300.0));
+            g.setColor(new Color(255, 40, 40, alpha));
+            g.fillPolygon(new int[] { (int)tip_x, (int)(base_x + px), (int)(base_x - px) },
+                          new int[] { (int)tip_y, (int)(base_y + py), (int)(base_y - py) }, 3);
+        }
+        
         g.dispose();
     }
-
-    private void drawGun(Graphics2D g, int width, int height, long now)
+    
+    // The gun in hand: DOOM's pistol and shotgun frames (WeaponSprites), or rectangle placeholders if the
+    // image files are missing. A weapon switch lowers the gun out of view and raises the new one.
+    private void drawGun(Graphics2D g, Player player, int width, int height)
     {
-        long since_shot = now - shot_time;
-        int recoil = 0;
-        if (since_shot < 100)
-            recoil = s(8);
-
-        int cx = width / 2 + s(40);
-        int bottom = height + recoil;
-
-        drawBox(g, cx - s(8), bottom - s(34), s(16), s(40), new Color(120, 75, 35));
-        drawBox(g, cx - s(11), bottom - s(66), s(22), s(36), new Color(70, 75, 85));
-        drawBox(g, cx - s(6), bottom - s(82), s(12), s(18), new Color(110, 115, 125));
-        drawBox(g, cx - s(1), bottom - s(86), s(2), s(5), new Color(200, 200, 200));
-
-        if (since_shot < 80) {
-            int y = bottom - s(86);
-            g.setColor(new Color(255, 160, 40, 220));
-            g.fillOval(cx - s(14), y - s(14), s(28), s(28));
-            g.setColor(new Color(255, 240, 120, 255));
-            g.fillOval(cx - s(8), y - s(8), s(16), s(16));
+        int bob_x = (int)(Math.sin(player.bob_phase) * s(4));
+        int bob_y = (int)(Math.abs(Math.cos(player.bob_phase)) * s(3));
+        if (WeaponSprites.load()) {
+            double switching = player.switch_timer / AITuning.WEAPON_SWITCH_MS; // 1 -> 0
+            int lower = (int)(Math.sin(switching * Math.PI) * height * 0.6);
+            WeaponSprites.draw(g, player, width, height, bob_x, bob_y + lower);
+            return;
         }
+        drawPlaceholderGun(g, player, width, height, bob_x, bob_y);
     }
 
-    private void drawBox(Graphics2D g, int x, int y, int w, int h, Color color)
+    private void drawPlaceholderGun(Graphics2D g, Player player, int width, int height, int bob_x, int bob_y)
     {
-        g.setColor(Color.BLACK);
-        g.fillRect(x - s(1), y - s(1), w + s(2), h + s(2));
-        g.setColor(color);
-        g.fillRect(x, y, w, h);
+        int kick = player.fire_flash > 0 ? s(6) : 0;
+        double switching = player.switch_timer / AITuning.WEAPON_SWITCH_MS; // 1 -> 0
+        int lower = (int)(Math.sin(switching * Math.PI) * s(90));
+        int x = width / 2 + bob_x;
+        int bottom = height + bob_y + kick + lower;
+        boolean firing = player.fire_flash > 0;
+        boolean shotgun = player.weapon == Weapon.SHOTGUN;
+        
+        int muzzle_y = shotgun ? s(108) : s(118);
+        if (firing) {
+            int size = shotgun ? s(40) : s(28);
+            g.setColor(new Color(255, 220, 90));
+            g.fillOval(x - size / 2, bottom - muzzle_y, size, size - s(2));
+            g.setColor(new Color(255, 255, 220));
+            g.fillOval(x - size / 4, bottom - muzzle_y + s(8), size / 2, size / 2 - s(2));
+        }
+        
+        Color body = firing ? new Color(120, 120, 130) : new Color(70, 70, 78);
+        Color edge = firing ? new Color(170, 170, 180) : new Color(110, 110, 120);
+        if (shotgun) {
+            Color wood = firing ? new Color(150, 95, 55) : new Color(110, 70, 40);
+            g.setColor(body);
+            g.fillRect(x - s(13), bottom - s(88), s(12), s(70));  // left barrel
+            g.fillRect(x + s(1), bottom - s(88), s(12), s(70));   // right barrel
+            g.setColor(edge);
+            g.fillRect(x - s(13), bottom - s(88), s(26), s(4));
+            g.setColor(new Color(20, 20, 24));
+            g.fillOval(x - s(10), bottom - s(87), s(6), s(4));    // muzzles
+            g.fillOval(x + s(4), bottom - s(87), s(6), s(4));
+            g.setColor(wood);
+            g.fillRect(x - s(20), bottom - s(30), s(40), s(30));  // forestock
+        } else {
+            g.setColor(body);
+            g.fillRect(x - s(9), bottom - s(96), s(18), s(56));   // slide and barrel
+            g.fillRect(x - s(16), bottom - s(44), s(32), s(44));  // grip
+            g.setColor(edge);
+            g.fillRect(x - s(9), bottom - s(96), s(18), s(4));    // top edge
+            g.fillRect(x - s(2), bottom - s(100), s(4), s(4));    // front sight
+        }
+        g.setColor(new Color(150, 105, 80));
+        g.fillRect(x - s(18), bottom - s(26), s(36), s(26));      // hand
     }
-
+    
+    // Boss health bar, drawn while the boss is engaged.
+    public void drawBossBar(BufferedImage screen, int health, int max_health)
+    {
+        int width = screen.getWidth();
+        setScale(width);
+        Graphics2D g = screen.createGraphics();
+        g.setFont(font);
+        int bar_width = s(180);
+        int x = (width - bar_width) / 2;
+        int y = s(52);
+        g.setColor(new Color(0, 0, 0, 170));
+        g.fillRect(x - s(2), y - s(2), bar_width + s(4), s(10));
+        g.setColor(new Color(90, 0, 0));
+        g.fillRect(x, y, bar_width, s(6));
+        g.setColor(new Color(220, 30, 30));
+        g.fillRect(x, y, (int)(bar_width * Math.max(0, health) / (double)max_health), s(6));
+        g.dispose();
+    }
+    
     private void drawCrosshair(Graphics2D g, int width, int height)
     {
         int cx = width / 2;
