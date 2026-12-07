@@ -5,6 +5,7 @@ import java.awt.event.KeyEvent;
 import java.awt.image.BufferStrategy;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Random;
 import javax.imageio.ImageIO;
 import javax.swing.JFrame;
@@ -65,11 +66,6 @@ public class Display extends Canvas implements Runnable
         {2,2,2,2,2,2,2,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
     };
 
-    // Enemy positions from map, same x, y tile coordinates as the items (unused until enemies are added)
-    private double[][] level1_enemies = {
-        {5.5, 12.5}, {21.5, 11.5}, {19.5, 8.5}, {24.5, 8.5}
-    };
-
     // Level 2, underground lab. 1 concrete panel, 2 pipe drop with valve, 3 caged lamp, 4 steel blast wall,
     // 5 vent grille, 6 door, 7 access panel, 8 hazard sign. Blast walls (4) surround the exit area.
     // Door (6) is at row 4, column 25 (into the exit area).
@@ -96,8 +92,22 @@ public class Display extends Canvas implements Runnable
     };
     
     // Enemy positions from map, same x, y tile coordinates as the items (unused until enemies are added)
+    // The last 6 were added next to the first 8 so they fight in pairs and threes; with 8 alone, Level 2 played
+    // easier than Level 1.
     private double[][] level2_enemies = {
-        {11.5, 16.5}, {23.5, 15.5}, {5.5, 14.5}, {23.5, 11.5}, {17.5, 10.5}, {3.5, 9.5}, {12.5, 8.5}, {26.5, 7.5}
+        {11.5, 16.5}, {23.5, 15.5}, {5.5, 14.5}, {23.5, 11.5}, {17.5, 10.5}, {3.5, 9.5}, {12.5, 8.5}, {26.5, 7.5},
+        {14.5, 15.5}, {25.5, 15.5}, {23.5, 7.5}, {5.5, 7.5}, {13.5, 10.5}, {20.5, 9.5}
+    };
+    // An Ambusher waits by the key room entrance. Facings keep the path to the pistol (east along row 2, down
+    // column 11, east along row 6) out of everyone's view (AITests "Stealth L2").
+    private Archetype[] level2_types = {
+        Archetype.SKIRMISHER, Archetype.GRUNT, Archetype.AMBUSHER, Archetype.GRUNT,
+        Archetype.GRUNT, Archetype.SKIRMISHER, Archetype.GRUNT, Archetype.GRUNT,
+        Archetype.GRUNT, Archetype.GRUNT, Archetype.SKIRMISHER, Archetype.GRUNT, Archetype.GRUNT, Archetype.GRUNT
+    };
+    private double[] level2_facing = {
+        315, 180, 0, 180, 90, 120, 105, 90,
+        180, 180, 90, 120, 90, 0
     };
 
     // Level 3, frozen caverns. 1, 2 and 7 cave rock, 3, 8 and 9 ice crystal clusters, 4 icicles,
@@ -129,13 +139,46 @@ public class Display extends Canvas implements Runnable
         {1,2,7,9,1,1,1,1,1,1,1,7,1,7,7,7,7,7,1,7,1,7,1,1,2,4,4,4,4,4,4,4,7}
     };
     
-    // Enemy positions from map, same x, y tile coordinates as the items (unused until enemies are added)
+    // Level 3 enemy spawns (E) and final boss (B) from the layout. Same x, y tile coordinates as the items.
     private double[][] level3_enemies = {
         {6.5, 20.5}, {26.5, 20.5}, {12.5, 19.5}, {5.5, 17.5}, {11.5, 14.5}, {21.5, 14.5}, {16.5, 13.5},
         {30.5, 13.5}, {5.5, 12.5}, {3.5, 11.5}, {12.5, 10.5}, {22.5, 9.5}, {21.5, 7.5}, {13.5, 5.5}
     };
-    // Level 3 Boss spawn, same as enemies for x, y, unused until boss is implemented
+    // Archetype for each spawn above, in the same order: 8 Grunts, 3 Skirmishers, 3 Ambushers.
+    // Ambushers are on the three narrowest spawn tiles.
+    private Archetype[] level3_types = {
+        Archetype.GRUNT, Archetype.GRUNT, Archetype.SKIRMISHER, Archetype.GRUNT, Archetype.AMBUSHER, Archetype.AMBUSHER, Archetype.GRUNT,
+        Archetype.GRUNT, Archetype.SKIRMISHER, Archetype.GRUNT, Archetype.SKIRMISHER, Archetype.GRUNT, Archetype.AMBUSHER, Archetype.GRUNT
+    };
+    // Facing for each spawn above, in degrees: 0 = east (+x), 90 = south (down the map), 180 = west, 270 = north.
+    // Facings are set so you can sneak to the pistol: east along row 3, down column 11, east along row 9,
+    // into the nook at (16.5, 10.5). Every enemy that could see part of that path faces away from it.
+    private double[] level3_facing = {
+        180, 180, 90, 180, 90, 180, 45,
+        180, 180, 90, 90, 180, 180, 0
+    };
     private double[] level3_boss = {28.5, 16.5};
+    private double level3_boss_facing = 180; // toward the boss room door
+    
+    // Level 1 enemy spawns. The first Grunt is right next to the path to the pistol, so it faces the back wall;
+    // the others face away from that path too (AITests "Stealth L1" walks it).
+    private double[][] level1_enemies = {
+        {9.5, 3.5}, {5.5, 12.5}, {21.5, 11.5}, {19.5, 8.5}, {24.5, 8.5}
+    };
+    private Archetype[] level1_types = {
+        Archetype.GRUNT, Archetype.GRUNT, Archetype.SKIRMISHER, Archetype.GRUNT, Archetype.GRUNT
+    };
+    private double[] level1_facing = {
+        270, 180, 0, 180, 180
+    };
+    
+    // Enemies in the current level and the AI state (rebuilt by newGame).
+    private ArrayList<Enemy> enemies = new ArrayList<Enemy>();
+    private AIContext ai;
+    private Enemy boss; // null on levels without one
+    private double[][] current_spawns; // enemy spawn points (boss summons reuse the ones in its room)
+    private DebugOverlay debug = new DebugOverlay(); // F3 enemy labels and timers, F4 heat minimap
+    private Renderer.Texture[] smoke_puffs, blood_puffs; // impact puffs (3 frames each)
     
     private Player player = new Player(2.5, 2.5, 0.0);
     private Hud hud = new Hud();
@@ -143,10 +186,15 @@ public class Display extends Canvas implements Runnable
     private GameState state = GameState.MENU;
     private boolean escape_was_down = false;
     private boolean enter_was_down = false;
-    private boolean space_was_down = false;
+    private boolean fire_was_down = false;
+    private boolean key1_was_down = false;
+    private boolean key2_was_down = false;
+    private boolean f3_was_down = false;
+    private boolean f4_was_down = false;
+    private boolean f5_was_down = false;
+    private double next_log_sample = 0; // level time of the next log sample
     private boolean m_was_down = false;
     private boolean show_map = true;
-    private int last_health = 100;
     private GameState last_state = GameState.MENU;
     private int music_playing = 0;
     private int pause_choice = 0;
@@ -188,9 +236,7 @@ public class Display extends Canvas implements Runnable
     private String message = "";
     private double message_time = 0;
     
-    private double imp_x = 9.5;
-    private double imp_y = 3.5;
-    public Renderer.Texture[] imp_textures;
+    public Renderer.Texture[] imp_textures; // 8 directional enemy sprites, shared by every archetype
     
     private double dopefish_x = 10.5;
     private double dopefish_y = 4.5;
@@ -266,12 +312,26 @@ public class Display extends Canvas implements Runnable
                 ImageIO.read(new File("key.png")),
                 ImageIO.read(new File("ammo.png")),
                 ImageIO.read(new File("health.png")),
-                ImageIO.read(new File("gun.png"))
+                ImageIO.read(new File("pistol_pickup.png")),  // DOOM's pistol and shotgun (credit id Software)
+                ImageIO.read(new File("shotgun_pickup.png"))
+            });
+            smoke_puffs = Renderer.Texture.read(new BufferedImage[] {
+                ImageIO.read(new File("puff_smoke0.png")),
+                ImageIO.read(new File("puff_smoke1.png")),
+                ImageIO.read(new File("puff_smoke2.png"))
+            });
+            blood_puffs = Renderer.Texture.read(new BufferedImage[] {
+                ImageIO.read(new File("puff_blood0.png")),
+                ImageIO.read(new File("puff_blood1.png")),
+                ImageIO.read(new File("puff_blood2.png"))
             });
         } catch (Exception e) {
             e.printStackTrace();
             System.exit(1);
         }
+        
+        // Number overrides from ai_tuning.txt (F5 reloads it while playing)
+        System.out.println(TuningFile.load().summary());
         
         loadLevel(1);
         
@@ -289,6 +349,7 @@ public class Display extends Canvas implements Runnable
         }
         
         running = true;
+        PlaytestLog.open(); // session log in playtest_logs/
         thread = new Thread(this);
         thread.start();
         
@@ -341,6 +402,21 @@ public class Display extends Canvas implements Runnable
         }
         escape_was_down = escape_is_down;
         
+        // F3 toggles the AI debug labels and timers, F4 cycles the heat minimap (danger, cover, flank, sound, off).
+        boolean f3_is_down = input.keyboard[KeyEvent.VK_F3];
+        if (f3_is_down && f3_was_down == false && state != GameState.MENU)
+            debug.toggleText();
+        f3_was_down = f3_is_down;
+        boolean f4_is_down = input.keyboard[KeyEvent.VK_F4];
+        if (f4_is_down && f4_was_down == false && state != GameState.MENU)
+            debug.cycleHeat();
+        f4_was_down = f4_is_down;
+        // F5 reloads ai_tuning.txt
+        boolean f5_is_down = input.keyboard[KeyEvent.VK_F5];
+        if (f5_is_down && f5_was_down == false)
+            showMessage(TuningFile.load().summary());
+        f5_was_down = f5_is_down;
+        
         if (state == GameState.MENU) {
             int choice = menu.update(input);
             if (choice == Menu.START)
@@ -354,20 +430,50 @@ public class Display extends Canvas implements Runnable
             double old_y = player.y;
             player.update(time_delta, input, current_map);
             
+            // Space fires, one shot per press (the pistol is semi-automatic).
+            boolean fire_is_down = input.keyboard[KeyEvent.VK_SPACE];
+            if (fire_is_down && fire_was_down == false) {
+                if (player.armed())
+                    Combat.playerFire(player, ai);
+                else
+                    showMessage("FIND THE GUN FIRST");
+            }
+            fire_was_down = fire_is_down;
+            
+            // 1 = pistol, 2 = shotgun (an empty shotgun dry-clicks)
+            boolean key1_is_down = input.keyboard[KeyEvent.VK_1];
+            if (key1_is_down && key1_was_down == false)
+                player.select(Weapon.PISTOL);
+            key1_was_down = key1_is_down;
+            boolean key2_is_down = input.keyboard[KeyEvent.VK_2];
+            if (key2_is_down && key2_was_down == false && player.select(Weapon.SHOTGUN) == false && player.has_shotgun)
+                Sound.play(AITuning.SOUND_DRY_CLICK, menu.volume);
+            key2_was_down = key2_is_down;
+            
+            ai.time += time_delta;
+            ai.volume = menu.volume;
+            long ai_start = System.nanoTime();
+            ai.stats.frameStart(ai);
+            ai.beginFrame();
+            for (Enemy enemy : enemies)
+                enemy.update(time_delta, ai);
+            ai.stats.frameEnd(ai, System.nanoTime() - ai_start);
+            ai.effects.update(ai.time);
+            logPlaytestSample();
+            if (boss != null && boss.dead)
+                openBossDoor(); // does nothing once the door is open
+            
             updateWalking(old_x, old_y);
             hud.explore(current_map, player);
-            checkShoot();
             checkMapKey();
             checkItems();
             checkDoor();
             checkExit();
             
-            if (player.health < last_health)
-                Sound.play("hurt.wav", menu.volume);
-            last_health = player.health;
-            
-            if (player.health <= 0)
+            if (player.health <= 0) {
                 state = GameState.LOST;
+                PlaytestLog.event(ai, "player_died", player.x, player.y, "");
+            }
         }
         
         if (state == GameState.PAUSED)
@@ -471,35 +577,31 @@ public class Display extends Canvas implements Runnable
         last_state = state;
     }
     
-    private void checkShoot()
-    {
-        boolean space_is_down = input.keyboard[KeyEvent.VK_SPACE];
-        boolean pressed = space_is_down && space_was_down == false;
-        space_was_down = space_is_down;
-        if (pressed == false)
-            return;
-        
-        if (player.has_gun == false) {
-            showMessage("FIND THE GUN FIRST");
-            return;
-        }
-        if (player.ammo <= 0) {
-            showMessage("OUT OF AMMO");
-            Sound.play("empty.wav", menu.volume);
-            return;
-        }
-        
-        player.ammo -= 1;
-        hud.shoot();
-        Sound.play("gunshot.wav", menu.volume);
-    }
-    
     private void checkMapKey()
     {
         boolean m_is_down = input.keyboard[KeyEvent.VK_M];
         if (m_is_down && m_was_down == false)
             show_map = !show_map;
         m_was_down = m_is_down;
+    }
+    
+    // Logs the player's state and the AI's cost every 500 ms.
+    private void logPlaytestSample()
+    {
+        if (!PlaytestLog.isOpen() || ai.time < next_log_sample)
+            return;
+        next_log_sample = ai.time + 500;
+        int alive = 0, alerted = 0;
+        for (Enemy enemy : enemies) {
+            if (!enemy.dead) {
+                alive++;
+                if (enemy.isAlertedNow())
+                    alerted++;
+            }
+        }
+        PlaytestLog.event(ai, "sample", player.x, player.y, String.format(java.util.Locale.ROOT,
+            "health=%d;shells=%d;weapon=%s;alive=%d;alerted=%d;ai_ms=%.3f;angle=%.2f",
+            player.health, player.ammo, player.armed() ? player.weapon.name : "NONE", alive, alerted, ai.stats.frame_ms, player.angle));
     }
     
     private void startLevel(int number)
@@ -529,6 +631,7 @@ public class Display extends Canvas implements Runnable
             boss_door_row = -1;
             boss_door_col = -1;
             items = makeItems();
+            spawnEnemies(level1_enemies, level1_types, level1_facing, null, 0);
         } else if (number == 2) {
             current_map = copyMap(level2);
             renderer.setWallTextures(lab_walls);
@@ -542,6 +645,7 @@ public class Display extends Canvas implements Runnable
             boss_door_row = -1;
             boss_door_col = -1;
             items = makeLevel2Items();
+            spawnEnemies(level2_enemies, level2_types, level2_facing, null, 0);
         } else if (number == 3) {
             current_map = copyMap(level3);
             renderer.setWallTextures(ice_walls);
@@ -555,12 +659,28 @@ public class Display extends Canvas implements Runnable
             boss_door_row = 8;
             boss_door_col = 28;
             items = makeLevel3Items();
+            spawnEnemies(level3_enemies, level3_types, level3_facing, level3_boss, level3_boss_facing);
         } else {
             return false;
         }
         
         renderer.setWalls(current_map);
         return true;
+    }
+    
+    // Replaces the enemy list with fresh enemies at the given spawn points. Facings are in degrees
+    // (0 = east, 90 = south). boss may be null.
+    private void spawnEnemies(double[][] spawns, Archetype[] types, double[] facing, double[] boss, double boss_facing)
+    {
+        enemies.clear();
+        current_spawns = spawns;
+        for (int i = 0; i < spawns.length; i++)
+            enemies.add(new Enemy(types[i], spawns[i][0], spawns[i][1], Math.toRadians(facing[i])));
+        this.boss = null;
+        if (boss != null) {
+            this.boss = new Enemy(Archetype.BOSS, boss[0], boss[1], Math.toRadians(boss_facing));
+            enemies.add(this.boss);
+        }
     }
     
     // Works on a copy so opened doors are closed again when the level restarts.
@@ -576,12 +696,28 @@ public class Display extends Canvas implements Runnable
     {
         loadLevel(current_level);
         player = new Player(2.5, 2.5, 0.0);
-        last_health = player.health;
         walk_phase = 0;
         bob_strength = 0;
         last_step = 0;
         hud.forgetMap();
+        ai = new AIContext(current_map, player, enemies, random);
+        ai.items = items; // enemies can take health packs too
+        ai.squads = Squad.form(enemies, ai.nav); // spawns within 6 walking tiles fight together
+        if (boss != null)
+            ai.setBossRoom(boss.x, boss.y, current_spawns); // where Summon's Grunts appear (doors still closed)
         state = GameState.PLAYING;
+        next_log_sample = 0;
+        PlaytestLog.level(current_level);
+        if (PlaytestLog.isOpen()) {
+            StringBuilder rows = new StringBuilder();
+            for (int[] row : current_map) {
+                if (rows.length() > 0)
+                    rows.append('/');
+                for (int cell : row)
+                    rows.append(Character.forDigit(Math.min(cell, 35), 36));
+            }
+            PlaytestLog.event(ai, "level_start", player.x, player.y, "enemies=" + enemies.size() + ";map=" + rows);
+        }
     }
     
     private Item[] makeItems()
@@ -590,6 +726,7 @@ public class Display extends Canvas implements Runnable
             new Item(2.5, 13.5, Item.KEY),
             new Item(11.5, 2.5, Item.AMMO),
             new Item(12.5, 10.5, Item.GUN),
+            new Item(18.5, 8.5, Item.SHOTGUN),   // east room, next to the Grunt guarding it
             new Item(24.5, 12.5, Item.HEALTH)
         };
     }
@@ -600,6 +737,7 @@ public class Display extends Canvas implements Runnable
             new Item(2.5, 16.5, Item.KEY),
             new Item(17.5, 7.5, Item.GUN),
             new Item(10.5, 3.5, Item.AMMO),
+            new Item(17.5, 16.5, Item.SHOTGUN),  // south hall
             new Item(26.5, 16.5, Item.HEALTH)
         };
     }
@@ -609,6 +747,7 @@ public class Display extends Canvas implements Runnable
         return new Item[] {
             new Item(2.5, 20.5, Item.KEY),
             new Item(16.5, 10.5, Item.GUN),
+            new Item(12.5, 16.5, Item.SHOTGUN),  // lower hall, between the key room and the boss door
             new Item(17.5, 12.5, Item.AMMO),
             new Item(10.5, 2.5, Item.AMMO),
             new Item(15.5, 20.5, Item.HEALTH),
@@ -623,6 +762,7 @@ public class Display extends Canvas implements Runnable
             return;
         
         current_map[boss_door_row][boss_door_col] = 0;
+        ai.sound.emit(boss_door_col + 0.5, boss_door_row + 0.5, AITuning.SOUND_DOOR, null);
         showMessage("THE WAY OUT IS OPEN");
         Sound.play("door_open.wav", menu.volume);
     }
@@ -647,13 +787,15 @@ public class Display extends Canvas implements Runnable
             
             item.taken = true;
             Sound.play("pickup.wav", menu.volume);
+            String[] item_names = { "KEY", "AMMO", "HEALTH", "PISTOL", "SHOTGUN" };
+            PlaytestLog.event(ai, "pickup", player.x, player.y, "item=" + item_names[item.type]);
             if (item.type == Item.KEY) {
                 player.keys += 1;
                 showMessage("GOT THE KEY");
             }
             if (item.type == Item.AMMO) {
-                player.ammo += 10;
-                showMessage("GOT 10 AMMO");
+                player.pickUpShells();
+                showMessage("GOT " + AITuning.AMMO_PICKUP_SHELLS + " SHELLS");
             }
             if (item.type == Item.HEALTH) {
                 player.health = Math.min(player.health + 30, player.max_health);
@@ -661,7 +803,13 @@ public class Display extends Canvas implements Runnable
             }
             if (item.type == Item.GUN) {
                 player.has_gun = true;
-                showMessage("GOT THE GUN. SPACE TO SHOOT");
+                if (player.has_shotgun == false || player.ammo == 0)
+                    player.switchTo(Weapon.PISTOL, false);
+                showMessage("GOT THE PISTOL - SPACE TO FIRE");
+            }
+            if (item.type == Item.SHOTGUN) {
+                player.pickUpShotgun();
+                showMessage("GOT THE SHOTGUN - 1/2 TO SWITCH");
             }
         }
     }
@@ -687,7 +835,9 @@ public class Display extends Canvas implements Runnable
         if (player.keys > 0) {
             player.keys -= 1;
             current_map[door_row][door_col] = 0;
+            ai.sound.emit(door_col + 0.5, door_row + 0.5, AITuning.SOUND_DOOR, null); // enemies nearby hear it
             showMessage("DOOR UNLOCKED");
+            PlaytestLog.event(ai, "door_unlocked", door_col + 0.5, door_row + 0.5, "");
             Sound.play("door_open.wav", menu.volume);
         } else {
             showMessage("LOCKED. FIND THE KEY");
@@ -698,8 +848,10 @@ public class Display extends Canvas implements Runnable
     {
         double dx = exit_x - player.x;
         double dy = exit_y - player.y;
-        if (dx * dx + dy * dy < 0.6 * 0.6)
+        if (dx * dx + dy * dy < 0.6 * 0.6) {
             state = GameState.WON;
+            PlaytestLog.event(ai, "level_won", player.x, player.y, "");
+        }
     }
     
     private void render()
@@ -714,11 +866,16 @@ public class Display extends Canvas implements Runnable
         
         renderer.setCamera(player.x, player.y, player.angle);
         
-        if (current_level == 1) {
-            renderer.putThing(imp_x, imp_y, 1 * Math.PI, imp_textures);
+        if (current_level == 1)
             renderer.putSprite(dopefish_x, dopefish_y, dopefish_texture);
+        for (Enemy enemy : enemies) {
+            if (enemy.isDrawn())
+                renderer.putThing(enemy.x, enemy.y, enemy.angle, imp_textures, enemy.currentTint());
         }
         renderer.putSprite(exit_x, exit_y, exit_texture);
+        if (ai != null && smoke_puffs != null)
+            for (Effects.Puff puff : ai.effects.puffs)
+                renderer.putSprite(puff.x, puff.y, (puff.blood ? blood_puffs : smoke_puffs)[puff.frame(ai.time)]);
         for (int i = 0; i < items.length; i++) {
             if (items[i].taken == false)
                 renderer.putSprite(items[i].x, items[i].y, item_textures[items[i].type]);
@@ -735,6 +892,9 @@ public class Display extends Canvas implements Runnable
         } else {
             hud.drawEffects(device, player);
             hud.draw(device, player);
+            if (boss != null && boss.alerted && boss.dead == false)
+                hud.drawBossBar(device, boss.health, boss.max_health);
+            debug.draw(device, ai, player, enemies);
             if (show_map)
                 hud.drawMinimap(device, current_map, player, exit_x, exit_y);
             if (state == GameState.PAUSED)
